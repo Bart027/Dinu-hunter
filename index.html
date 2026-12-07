@@ -17,10 +17,16 @@ h1{margin:0 0 6px;font-size:34px;letter-spacing:3px;color:#ffc23d;text-shadow:0 
 .go{font-size:17px;font-weight:800;padding:11px 24px;margin:4px;border:0;border-radius:30px;background:linear-gradient(90deg,#c9461f,#f0a020);color:#fff;cursor:pointer}
 .go.sm{font-size:14px;padding:8px 16px;background:#ffffff22}
 .go.act{outline:3px solid #ffc23d}
-.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:10px 0}
-.mode{border:1px solid #ffc23d55;border-radius:14px;background:#0008;color:#fff;padding:7px;cursor:pointer}
-.mode canvas{width:100%;height:auto;border-radius:9px;display:block}
-.mode b{display:block;margin:5px 0 2px}.mode small{white-space:pre;opacity:.85;line-height:1.45;color:#ffd98a}
+#menu{overflow:hidden}
+#menu .box{height:100%;min-height:0;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+#menu h1{font-size:min(30px,4.6vh);margin:0}
+.modes{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:7px;margin:7px 0}
+.mode{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;border:1px solid #ffc23d55;border-radius:14px;background:#0008;color:#fff;padding:5px;cursor:pointer}
+.mode canvas{flex:1;width:100%;height:0;min-height:0;object-fit:contain;background:#34532a;border-radius:9px;display:block}
+.mode b{display:block;margin:2px 0 0;font-size:clamp(12px,2vh,16px)}.mode small{display:block;white-space:pre;opacity:.85;line-height:1.25;font-size:clamp(9px,1.45vh,13px);color:#ffd98a}
+.onder{display:flex;justify-content:center;align-items:center;gap:10px}
+@media (orientation:landscape){.modes{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}}
+@media (max-height:480px){.mode small{display:none}#menu .go.sm{padding:5px 14px}#menu .kies{display:none}}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#ffffff14;border-radius:12px;padding:9px 12px;margin:6px 0;text-align:left}
 .row button{min-width:80px;padding:9px;border:0;border-radius:10px;background:#f0a020;color:#222;font-weight:800}
 .row button:disabled{background:#ffffff33;color:#fff8}
@@ -34,7 +40,7 @@ h1{margin:0 0 6px;font-size:34px;letter-spacing:3px;color:#ffc23d;text-shadow:0 
 #bRun{right:124px;bottom:22px;width:72px;height:72px;background:#c98a1aaa;font-size:12px}
 #bMenu{position:fixed;right:8px;top:6px;width:38px;height:36px;z-index:4;display:none;border-radius:10px;border:2px solid #ffffff88;background:#000a;color:#fff;font-size:22px;padding:0}
 #bShop{position:fixed;left:50%;bottom:190px;transform:translateX(-50%);display:none;z-index:4;padding:8px 16px;border-radius:20px;border:2px solid #ffc23d;background:#000c;color:#ffc23d;font-weight:800}
-@media (orientation:landscape) and (max-height:560px){#joy{width:115px;height:115px;bottom:12px}#knob{width:48px;height:48px}#bBite{width:78px;height:78px;bottom:16px}#bRun{width:60px;height:60px;right:104px;bottom:12px}#bShop{bottom:12px}h1{font-size:24px}.box{padding:8px 14px}.modes{grid-template-columns:repeat(6,1fr)}.mode small{display:none}}
+@media (orientation:landscape) and (max-height:560px){#joy{width:115px;height:115px;bottom:12px}#knob{width:48px;height:48px}#bBite{width:78px;height:78px;bottom:16px}#bRun{width:60px;height:60px;right:104px;bottom:12px}#bShop{bottom:12px}h1{font-size:24px}.box{padding:8px 14px}}
 </style>
 </head>
 <body>
@@ -55,10 +61,9 @@ h1{margin:0 0 6px;font-size:34px;letter-spacing:3px;color:#ffc23d;text-shadow:0 
 <div class="ov" id="menu"><div class="box">
   <h1>DINO NEST</h1>
   <div id="resRow" style="display:none"><button class="go sm" id="rstBtn">↻ Opnieuw beginnen</button><button class="go sm" id="resBtn">▶ Verder spelen</button></div>
-  <div style="opacity:.85">Kies je dino</div>
+  <div class="kies" style="opacity:.85">Kies je dino</div>
   <div class="modes" id="modes"></div>
-  <div><button class="go sm" id="cfgBtn">⚙ Instellingen</button></div>
-  <div style="opacity:.6;font-size:12px;margin-top:8px" id="versie"></div>
+  <div class="onder"><button class="go sm" id="cfgBtn">⚙ Instellingen</button><span style="opacity:.6;font-size:12px" id="versie"></span></div>
 </div></div>
 <div class="ov" id="cfg"><div class="box">
   <h1>Instellingen</h1>
@@ -119,7 +124,7 @@ function ruggengraat(id,stap,att){
   if(att){const s=Math.sin(att.p*Math.PI);
     if(att.type==='zweep')bocht=Math.sin(att.p*TAU)*2.9;
     else if(att.type==='draai')bocht=-s*1.1;
-    else if(att.type==='bijt')kop=s*9;else kop=s*7}
+    else if(att.type==='bijt')kop=s*(id==='trex'?15:9);else kop=s*7}
   const staart=d=>{const f=(HEUP-d)/L;return Math.sin(stap-f*2.4)*.3*f+bocht*f};
   const uit=[],achter=[];let px=HEUP,py=0,vorige=HEUP;
   for(let i=p.length-1;i>=0;i--){const [d,w]=p[i];if(d>=HEUP)continue;const n=4,lengte=vorige-d,w0=i+1<p.length?p[i+1][1]:w;
@@ -194,7 +199,7 @@ function tekenDino(x,d,stap,att){
   if(twee){const w=id==='trex'?6.5:3.5;for(let i=0;i<5;i++)for(const z of[-1,1]){const px=dx-15+i*3.2,py=hy+z*(w-i*(w*.13));veel(x,[px,py,px+1.2,py+z*(id==='trex'?3.2:2),px+2.4,py],'#fdf8e8')}}
   for(const z of[-1,1]){x.fillStyle='#150b04';x.beginPath();x.ellipse(dx-4,hy+z*(id==='brachio'?1.8:2.4),1.3,.9,0,0,TAU);x.fill()}
   // geopende bek
-  if(att&&att.type==='bijt'){const o=Math.sin(att.p*Math.PI),m=id==='trex'?1:.65;if(o>.2){
+  if(att&&att.type==='bijt'&&id!=='trex'){const o=Math.sin(att.p*Math.PI),m=id==='trex'?1:.65;if(o>.2){
     veel(x,[dx-18,hy,dx+7,hy-13*o*m,dx+2,hy,dx+7,hy+13*o*m],'#8e1a12');for(let i=0;i<4;i++)for(const z of[-1,1]){const t=(i+1)/5,px=dx-18+25*t,py=hy+z*13*o*m*t;veel(x,[px-2,py,px,py-z*4,px+2,py],'#fff')}}}
   x.restore();
 }
@@ -430,6 +435,7 @@ function effect(x,o,d,att){
   if(att.type==='draai'){x.strokeStyle='#fff3c8';for(const [r,b] of[[R*1.9,7],[R*1.5,3]]){x.lineWidth=b;x.beginPath();x.arc(0,0,r,Math.PI+p*TAU-1.8,Math.PI+p*TAU);x.stroke()}}
   else if(att.type==='zweep'){x.strokeStyle='#fff3c8';x.lineWidth=4;for(const z of[-1,1]){x.beginPath();x.arc(0,0,R*2.35,Math.PI+(z<0?-2:.2),Math.PI+(z<0?-.2:2));if((p<.5)===(z<0))x.stroke()}}
   else if(att.type==='stoot'){x.strokeStyle='#fff';x.lineWidth=3;for(const y of[-R,-R*.5,R*.5,R]){x.beginPath();x.moveTo(-R*1.2,y);x.lineTo(-R*2.4,y);x.stroke()}x.beginPath();x.arc(R*1.9,0,R*.6,-1,1);x.stroke()}
+  else if(d.id==='trex'){if(p>.4){x.strokeStyle='#fff3c8';x.lineWidth=3;x.translate(R*2.3,0);const u=(p-.4)*R*.7;for(const a of[-1,-.5,0,.5,1]){x.beginPath();x.moveTo(Math.cos(a)*(4+u),Math.sin(a)*(4+u));x.lineTo(Math.cos(a)*(12+u),Math.sin(a)*(12+u));x.stroke()}}}
   else{x.fillStyle='#fff';x.translate(R*2.1,0);const gat=(1-p)*R*.6+3;for(const z of[-1,1])for(let i=-2;i<=2;i++){const px=i*R*.18,py=z*(gat+(i*i)*-1.5);x.beginPath();x.moveTo(px-3,py+z*7);x.lineTo(px,py);x.lineTo(px+3,py+z*7);x.fill()}}
   x.restore();
 }
@@ -622,7 +628,7 @@ $('infoMenu').onclick=()=>{G.state='menu';$('resRow').style.display='none';toon(
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.state==='play'&&!G.paused)openMenu()});
 
 /* ---------- updatecontrole (GitHub Pages) ---------- */
-const VERSIE=6,BESTANDEN=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png'];
+const VERSIE=8,BESTANDEN=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png'];
 let updVraag=false,updNieuw=0;
 $('versie').textContent='Versie '+VERSIE;
 async function controleerUpdate(){
