@@ -27,6 +27,14 @@ h1{margin:0 0 6px;font-size:34px;letter-spacing:3px;color:#ffc23d;text-shadow:0 
 .onder{display:flex;justify-content:center;align-items:center;gap:10px}
 @media (orientation:landscape){.modes{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}}
 @media (max-height:480px){.mode small{display:none}#menu .go.sm{padding:5px 14px}#menu .kies{display:none}}
+#shop{overflow:hidden}
+#shop .box{height:100%;min-height:0;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+#shop h1{font-size:min(30px,5vh);margin:0}
+#shopList{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(4,minmax(0,92px));align-content:center;gap:7px;margin:7px 0}
+#shopList .row{margin:0;min-height:0;overflow:hidden;padding:4px 10px;font-size:clamp(12px,2.2vh,16px);line-height:1.3}
+#shopList .row button{flex:none;padding:min(9px,1.6vh) 9px}
+#shop .go{margin:0}
+@media (orientation:landscape) and (max-height:560px){#shopList{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,92px))}#shop .go{font-size:14px;padding:7px 22px}}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#ffffff14;border-radius:12px;padding:9px 12px;margin:6px 0;text-align:left}
 .row button{min-width:80px;padding:9px;border:0;border-radius:10px;background:#f0a020;color:#222;font-weight:800}
 .row button:disabled{background:#ffffff33;color:#fff8}
@@ -244,31 +252,45 @@ const UP={snel:{n:'Snelle poten',ic:'💨',d:'+7% snelheid per niveau'},sterk:{n
 const G={state:'splash',paused:false,level:1,punten:0,toast:'',tt:0,shake:0,t:0};
 const lv={snel:0,sterk:0,taai:0,draag:0};
 let me=null,rivalen=[],prooien=[],eieren=[],parts=[],floats=[];
-const doel=()=>Math.min(10,4+G.level),draagMax=()=>2+lv.draag,maxHp=()=>Math.round(me.d.hp*(1+.15*lv.taai)),kracht=()=>me.d.kr*(1+.15*lv.sterk),snelheid=()=>me.d.sn*(1+.07*lv.snel);
+const ZOEK=500,EI_PUNTEN=100,doel=()=>10,BROED=30,OP_KAART=6,draagMax=()=>2+lv.draag,maxHp=()=>Math.round(me.d.hp*(1+.15*lv.taai)),kracht=()=>me.d.kr*(1+.15*lv.sterk),snelheid=()=>me.d.sn*(1+.07*lv.snel);
 const nRivaal=()=>Math.round(Math.min(14,5+G.level)*CFG.aantal/100),kost=k=>100+lv[k]*80;
 function toast(t,s=2.5){G.toast=t;G.tt=s}
 function floater(x,y,t,c='#ffd166'){floats.push({x,y,t:1.3,txt:t,c})}
 function vrij(min,rand=140){let p;do p={x:rr(rand,W-rand),y:rr(rand,H-rand)};while(afst(p,NEST)<min||(veld&&veld.vast.some(v=>afst(p,v)<v.s+30)));return p}
-function mkRivaal(){const k=DINOS.filter(d=>d!==me.d),d=k[Math.random()*k.length|0],hp=d.hp*(.5+.08*G.level);return{...vrij(700),d,hp,max:hp,a:rr(0,TAU),t:0,cd:0,stap:0,raak:0}}
+function mkRivaal(){
+  const k=DINOS.filter(d=>d!==me.d),d=k[Math.random()*k.length|0],hp=d.hp*(.5+.08*G.level),p=vrij(700);
+  const een=q=>({...q,d,hp,max:hp,a:rr(0,TAU),t:0,cd:0,stap:rr(0,9),raak:0});
+  if(d.id!=='raptor')return[een(p)];
+  const groep={jacht:0},n=3+(Math.random()*3|0);
+  return Array.from({length:n},(_,i)=>({...een({x:clamp(p.x+Math.cos(i*TAU/n)*55,60,W-60),y:clamp(p.y+Math.sin(i*TAU/n)*55,60,H-60)}),groep}));
+}
+const nGroepen=()=>new Set(rivalen.map(r=>r.groep||r)).size;
 const mkProoi=()=>({...vrij(250),a:rr(0,TAU),t:0,stap:rr(0,9),hp:1});
 function bouwVeld(t){
   const T=THEMA[t],[nw,nl,nr,nh]=T.aantal,v={T,water:[],deco:[],vast:[]};veld=v;
   for(let i=0;i<T.vast;i++){let q,n=0;do q={...vrij(520,260),s:rr(85,135),f:rr(0,9)};while(++n<60&&(Math.abs(q.y-H/2)<q.s+170||v.vast.some(o=>afst(o,q)<o.s+q.s+90)));if(n<60)v.vast.push(q)}
-  for(let i=0;i<nw;i++)v.water.push({...vrij(400,220),rx:rr(70,170),ry:rr(45,90),a:rr(0,3)});
-  for(let i=0;i<nl;i++)v.deco.push({...vrij(150,60),t:'laag',s:rr(.6,1.4),a:rr(0,TAU)});
-  for(let i=0;i<nr;i++)v.deco.push({...vrij(250,90),t:'rots',s:rr(12,30),a:rr(0,TAU)});
+  for(let i=0;i<nw;i++){let w,n=0;do{w={...vrij(430,240),rx:rr(75,150),ry:rr(55,105),a:rr(0,TAU),f:[rr(0,TAU),rr(0,TAU),rr(0,TAU)]};w.R=Math.max(w.rx,w.ry)*1.45}
+    while(++n<60&&(v.water.some(o=>afst(o,w)<o.R+w.R+10)||v.vast.some(o=>afst(o,w)<o.s+w.R)||afst(w,NEST)<w.R+170));if(n<60)v.water.push(w)}
+  for(let i=0;i<nl;i++){const q=vrij(150,60);if(!v.water.some(w=>inVijver(q,w,1.15)))v.deco.push({...q,t:'laag',s:rr(.6,1.4),a:rr(0,TAU)})}
+  for(let i=0;i<nr;i++){const q=vrij(250,90);if(!v.water.some(w=>inVijver(q,w,1.2)))v.deco.push({...q,t:'rots',s:rr(12,30),a:rr(0,TAU)})}
   for(let i=0;i<nh;i++){const q=vrij(320,70);if(q.x>W-420&&Math.abs(q.y-H/2)<260)continue;v.deco.push({...q,t:'hoog',s:rr(.7,1.35),a:rr(0,TAU),v:i%3})}
   return v;
 }
 function bouwLevel(){
   bouwVeld(themaVan(G.level));
-  return{veld,rivalen:Array.from({length:nRivaal()},mkRivaal),prooien:Array.from({length:24},mkProoi),eieren:Array.from({length:doel()+3},()=>vrij(500))};
+  return{veld,rivalen:Array.from({length:nRivaal()},mkRivaal).flat(),prooien:Array.from({length:24},mkProoi),eieren:Array.from({length:OP_KAART},()=>vrij(700))};
+}
+function komUit(){me.broed=0;me.uit=.001;dief=null;parts=[];floats=[];G.state='uitkomen';toast('🐣 De eieren komen uit!',4);los();for(let i=0;i<6;i++)setTimeout(()=>beep(900+i*90,.12,'triangle'),i*260)}
+function updUit(dt){
+  G.t+=dt;me.uit+=dt;
+  if(me.uit>3.6){const bonus=100*G.level;G.punten+=bonus;infoScherm('LEVEL '+G.level+' GEHAALD',`De eieren zijn uitgekomen: ${me.thuis} kleine ${me.d.n}s. Bonus +${bonus}. Je hebt ${G.punten} punten.`,'▶ Volgend level',naarPoort,true)}
 }
 function startLevel(klaar){
+  me.broed=BROED;me.uit=0;scherven=[];
   me.x=NEST.x;me.y=NEST.y+10;me.a=-Math.PI/2;me.hp=maxHp();me.eten=100;me.draag=0;me.cd=0;me.att=0;me.en=3;me.thuis=0;
   parts=[];floats=[];dief=null;diefT=rr(10,16);poort=null;
   ({veld,rivalen,prooien,eieren}=klaar||bouwLevel());
-  toast(veld.T.n+' · level '+G.level+': breng '+doel()+' eieren naar je nest',4);
+  toast(veld.T.n+' · level '+G.level+': broed '+doel()+' eieren '+BROED+' s uit',4);
 }
 /* ---------- door de poort naar het volgende veld ---------- */
 function naarPoort(){
@@ -297,34 +319,48 @@ function hervat(){toon(null);G.paused=false;G.state='play'}
 function infoScherm(titel,tekst,knop,actie,shop){G.state='info';los();$('infoT').textContent=titel;$('infoD').textContent=tekst;$('infoGo').textContent=knop;$('infoGo').onclick=actie;$('infoShop').style.display=shop?'':'none';toon('info')}
 
 /* ---------- eierdieven ---------- */
-let dief=null,diefT=0;
+let dief=null,diefT=0,scherven=[];
+const DIEF_REX={...DINOS[0],k:'#5a2f2a',d:'#27100e',l:'#9c5c4c'};
 const DIEF_RAPTOR={...DINOS[3],r:20,k:'#7a3b2c',d:'#351209',l:'#c4785a'};
-const raakbaar=()=>dief&&(dief.soort==='raptor'||dief.h<.45);
+const raakbaar=()=>dief&&(dief.soort!=='ptero'||dief.h<.45);
 function mkDief(){
-  const soort=me.d.id==='raptor'?'ptero':'raptor',a=rr(0,TAU);
-  dief={soort,x:NEST.x+Math.cos(a)*650,y:NEST.y+Math.sin(a)*650,a:a+Math.PI,uit:a+rr(2,4.3),fase:'heen',t:0,h:soort==='ptero'?1:0,stap:0,ei:false};
-  toast(soort==='ptero'?'⚠ Pterodactylus op weg naar je nest!':'⚠ Eierdief! Velociraptor op weg naar je nest',3.5);beep(880,.15);beep(660,.25);
+  const soort=me.d.id==='raptor'?(Math.random()<.35?'trex':'ptero'):(Math.random()<.5?'raptor':'ptero'),a=rr(0,TAU);
+  dief={soort,x:NEST.x+Math.cos(a)*650,y:NEST.y+Math.sin(a)*650,a:a+Math.PI,uit:a+rr(2,4.3),fase:'heen',t:0,h:soort==='ptero'?1:0,stap:0,ei:false,hp:soort==='trex'?3:1,kapot:0,att:0,raak:0};
+  toast({ptero:'⚠ Pterodactylus op weg naar je nest!',raptor:'⚠ Eierdief! Velociraptor op weg naar je nest',trex:'⚠ T. rex komt je nest plunderen!'}[soort],3.5);
+  if(soort==='trex')brul(70);else{beep(880,.15);beep(660,.25)}
 }
 function updDief(dt){
   if(!dief){if(me.thuis>0){diefT-=dt;if(diefT<=0)mkDief()}return}
-  const q=dief,vliegt=q.soort==='ptero',n=afst(q,NEST);q.stap+=dt*(vliegt?9:14);
+  const q=dief,vliegt=q.soort==='ptero',rex=q.soort==='trex',n=afst(q,NEST);q.att-=dt;q.raak-=dt;if(q.fase!=='grijp')q.stap+=dt*(vliegt?9:rex?9:14);else if(vliegt)q.stap+=dt*9;
   if(q.fase==='heen'){
-    q.a=Math.atan2(NEST.y-q.y,NEST.x-q.x);const v=Math.min(vliegt?190:150,n/dt);q.x+=Math.cos(q.a)*v*dt;q.y+=Math.sin(q.a)*v*dt;
+    const stop=rex?62:18,v=Math.min(vliegt?190:rex?105:150,Math.max(0,n-stop+1)/dt);q.a=Math.atan2(NEST.y-q.y,NEST.x-q.x);q.x+=Math.cos(q.a)*v*dt;q.y+=Math.sin(q.a)*v*dt;
     if(vliegt)q.h=clamp((afst(q,NEST)-40)/320,0,1);
-    if(afst(q,NEST)<18){q.fase='grijp';q.t=1.3;q.h=0}
+    if(afst(q,NEST)<stop){q.fase='grijp';q.t=1.3;q.h=0}
   }else if(q.fase==='grijp'){
     q.t-=dt;
-    if(q.t<=0){q.fase='weg';q.a=q.uit;if(me.thuis>0){me.thuis--;q.ei=true;toast('🥚 Ei gestolen! Pak de dief',3);beep(300,.3,'sawtooth',.08)}}
+    if(q.t>0)return;
+    if(rex){
+      if(me.thuis>0&&q.kapot<4){me.thuis--;q.kapot++;q.t=1;q.att=DUUR.bijt;const e={x:NEST.x+rr(-30,30),y:NEST.y+rr(-30,30),t:8};scherven.push(e);bloed(e.x,e.y,'#f3e7c4',12);G.shake=8;brul(75);toast('💥 T. rex maakt een ei kapot!',1.5)}
+      else{q.fase='weg';q.a=q.uit}
+    }else{q.fase='weg';q.a=q.uit;if(me.thuis>0){me.thuis--;q.ei=true;toast('🥚 Ei gestolen! Pak de dief',3);beep(300,.3,'sawtooth',.08)}}
   }else{
-    const v=vliegt?150:128;q.x+=Math.cos(q.a)*v*dt;q.y+=Math.sin(q.a)*v*dt;
+    const v=vliegt?150:rex?110:128;q.x+=Math.cos(q.a)*v*dt;q.y+=Math.sin(q.a)*v*dt;
     if(vliegt)q.h=clamp((n-230)/260,0,1);
     if(n>850){if(q.ei)toast('De dief is ontsnapt met je ei',3);dief=null;diefT=volgendeDief()}
   }
 }
 const volgendeDief=()=>Math.max(10,rr(20,32)-2*(G.level-1));
 function raakDief(){
-  const q=dief;dief=null;diefT=volgendeDief();G.punten+=40;G.shake=6;bloed(q.x,q.y,'#c2321f');floater(q.x,q.y-20,'+40');brul(170);
-  if(q.ei){const ei={x:clamp(q.x,60,W-60),y:clamp(q.y,60,H-60)};for(const b of veld.vast)if(afst(ei,b)<b.s+20){const h=Math.atan2(ei.y-b.y,ei.x-b.x);ei.x=b.x+Math.cos(h)*(b.s+20);ei.y=b.y+Math.sin(h)*(b.s+20)}eieren.push(ei);toast('Dief gepakt! Raap je ei op 🥚',3)}else toast('Dief verjaagd, je nest is veilig',3);
+  const q=dief;G.shake=6;bloed(q.x,q.y,'#c2321f');
+  if(--q.hp>0){q.raak=.2;floater(q.x,q.y-40,'Nog '+q.hp,'#ff8a70');beep(140,.15,'sawtooth');return}
+  const punten=q.soort==='trex'?100:40;dief=null;diefT=volgendeDief();G.punten+=punten;floater(q.x,q.y-20,'+'+punten);brul(170);
+  if(q.ei){const ei={x:clamp(q.x,60,W-60),y:clamp(q.y,60,H-60)};for(const b of veld.vast)if(afst(ei,b)<b.s+20){const h=Math.atan2(ei.y-b.y,ei.x-b.x);ei.x=b.x+Math.cos(h)*(b.s+20);ei.y=b.y+Math.sin(h)*(b.s+20)}eieren.push(ei);toast('Dief gepakt! Raap je ei op 🥚',3)}else toast(q.soort==='trex'?'T. rex verjaagd!':'Dief verjaagd, je nest is veilig',3);
+}
+function tekenDief(){
+  const q=dief,rex=q.soort==='trex',d=rex?DIEF_REX:DIEF_RAPTOR,att=rex&&q.att>0?{type:'bijt',p:clamp(1-q.att/DUUR.bijt,0,1)}:null;
+  ctx.globalAlpha=q.raak>0?.55:1;dinoOpKaart(ctx,q,d,att);effect(ctx,q,d,att);ctx.globalAlpha=1;
+  if(rex){ctx.fillStyle='#000a';ctx.fillRect(q.x-31,q.y-d.r-26,62,8);ctx.fillStyle='#ff4dff';ctx.fillRect(q.x-30,q.y-d.r-25,60*q.hp/3,6)}
+  else if(q.ei)tekenEi(ctx,q.x+Math.cos(q.a)*34,q.y+Math.sin(q.a)*34,.8);
 }
 function tekenPtero(x,q){
   const hoog=q.h,sch=1+hoog*.5,flap=q.fase==='grijp'?.82:.72+.28*Math.sin(q.stap);
@@ -378,16 +414,20 @@ function treffers(t,p){
   for(const q of prooien)if(nieuw(q,10)){q.hp=0;me.eten=Math.min(100,me.eten+30);me.hp=Math.min(maxHp(),me.hp+12);G.punten+=15;floater(q.x,q.y,'+15 🍖');bloed(q.x,q.y,'#d8c04a');beep(520)}
   for(const q of rivalen)if(nieuw(q,q.d.r*.7)){q.hp-=kracht();q.raak=.2;const h=Math.atan2(q.y-me.y,q.x-me.x);beweeg(q,h,t==='stoot'?70:t==='bijt'?24:48,1,q.d.r);G.shake=7;bloed(q.x,q.y,'#c2321f');floater(q.x,q.y-q.d.r,'-'+Math.round(kracht()),'#ff8a70');
     if(q.hp<=0){G.punten+=60;me.eten=Math.min(100,me.eten+20);toast(q.d.n+' verslagen! +60');brul(90)}}
-  if(dief&&raakbaar()&&nieuw(dief,16))raakDief();
+  if(dief&&raakbaar()&&nieuw(dief,dief.soort==='trex'?38:16))raakDief();
   prooien=prooien.filter(q=>q.hp>0);rivalen=rivalen.filter(q=>q.hp>0);
 }
 function beweeg(o,a,v,dt,r){o.x=clamp(o.x+Math.cos(a)*v*dt,r+30,W-r-30);o.y=clamp(o.y+Math.sin(a)*v*dt,r+30,H-r-30);
   for(const b of veld.vast){const d=afst(o,b),m=b.s+r*.6;if(d<m){const h=Math.atan2(o.y-b.y,o.x-b.x);o.x=b.x+Math.cos(h)*m;o.y=b.y+Math.sin(h)*m}}}
-const inWater=o=>veld.water.some(w=>{const dx=o.x-w.x,dy=o.y-w.y,c=Math.cos(w.a),s=Math.sin(w.a);return((dx*c+dy*s)/w.rx)**2+((dy*c-dx*s)/w.ry)**2<1});
+const oever=(w,t)=>1+.2*Math.sin(2*t+w.f[0])+.16*Math.sin(3*t+w.f[1])+.08*Math.sin(5*t+w.f[2]);
+function inVijver(o,w,ruim=1){const dx=o.x-w.x,dy=o.y-w.y,c=Math.cos(w.a),s=Math.sin(w.a),u=(dx*c+dy*s)/w.rx,v=(dy*c-dx*s)/w.ry;return Math.hypot(u,v)<oever(w,Math.atan2(v,u))*ruim}
+const inWater=o=>veld.water.some(w=>inVijver(o,w));
+function vijverPad(w,m){ctx.beginPath();for(let i=0;i<48;i++){const t=i*TAU/48,f=oever(w,t),x=Math.cos(t)*(w.rx*f+m),y=Math.sin(t)*(w.ry*f+m);i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath()}
 function update(dt){
   G.t+=dt;G.tt-=dt;G.shake=Math.max(0,G.shake-dt*18);
   for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.l-=dt}parts=parts.filter(p=>p.l>0);
   for(const f of floats){f.y-=30*dt;f.t-=dt}floats=floats.filter(f=>f.t>0);
+  for(const e of scherven)e.t-=dt;scherven=scherven.filter(e=>e.t>0);
   me.cd-=dt;
   const act=me.att>0?AANVAL[me.d.id]:null;
   const heeft=(...k)=>k.some(v=>keys.has(v));
@@ -405,22 +445,28 @@ function update(dt){
   const veilig=afst(me,NEST)<NEST.r;
   if(veilig){
     me.hp=Math.min(maxHp(),me.hp+dt*14);
-    if(me.draag){me.thuis+=me.draag;G.punten+=50*me.draag;floater(NEST.x,NEST.y-40,'+'+50*me.draag);for(let i=0;i<me.draag;i++)eieren.push(vrij(500));me.draag=0;beep(880,.35,'triangle');
-      if(me.thuis>=doel()){const bonus=100*G.level;G.punten+=bonus;infoScherm('LEVEL '+G.level+' GEHAALD',`Je ${me.d.n} heeft ${me.thuis} eieren veilig. Bonus +${bonus}. Je hebt ${G.punten} punten.`,'▶ Volgend level',naarPoort,true)}
-      else toast('Eieren veilig: '+me.thuis+' / '+doel())}
+    if(me.draag){me.thuis+=me.draag;G.punten+=EI_PUNTEN*me.draag;floater(NEST.x,NEST.y-40,'+'+EI_PUNTEN*me.draag);for(let i=0;i<me.draag;i++)eieren.push(vrij(700));me.draag=0;beep(880,.35,'triangle');
+      toast(me.thuis>=doel()?me.thuis+' eieren in het nest, houd ze veilig!':'Eieren veilig: '+me.thuis+' / '+doel())}
   }
+  if(me.thuis>=doel()){
+    if(me.broed===BROED){toast('Broeden begonnen: bescherm je nest '+BROED+' seconden',3.5);beep(660,.2,'triangle');beep(990,.3,'triangle')}
+    me.broed-=dt;if(me.broed<=0)return komUit();
+  }else{if(me.broed<BROED){toast('Broeden gestopt: minder dan '+doel()+' eieren',3);beep(200,.3,'sawtooth')}me.broed=BROED}
   for(const p of prooien){p.t-=dt;const bang=afst(p,me)<170;if(bang)p.a=Math.atan2(p.y-me.y,p.x-me.x)+Math.sin(G.t*6+p.stap)*.5;else if(p.t<0){p.a=rr(0,TAU);p.t=rr(1,3)}const v=bang?110:35;beweeg(p,p.a,v,dt,10);p.stap+=v*dt/8}
   for(const r of rivalen){
     r.t-=dt;r.cd-=dt;r.raak-=dt;r.att=(r.att||0)-dt;
-    const a=afst(r,me),jaagt=a<290&&!veilig,contact=me.d.r+r.d.r+10;
+    const a=afst(r,me),g=r.groep;if(g&&a<290&&!veilig)g.jacht=G.t+1.5;
+    const jaagt=(a<290||(g&&g.jacht>G.t&&a<520))&&!veilig,contact=me.d.r+r.d.r+10;
     if(r.att>0){}else if(jaagt)r.a=Math.atan2(me.y-r.y,me.x-r.x);else if(r.t<0){r.a=rr(0,TAU);r.t=rr(1.5,4)}
+    if(g){const leider=rivalen.find(q=>q.groep===g);if(!jaagt&&leider!==r)r.a=afst(r,leider)>75?Math.atan2(leider.y-r.y,leider.x-r.x):leider.a;
+      for(const q of rivalen)if(q!==r&&q.groep===g){const m=afst(r,q);if(m<36)beweeg(r,m?Math.atan2(r.y-q.y,r.x-q.x):rr(0,TAU),60,dt,r.d.r)}}
     if(!(jaagt&&a<contact)){const v=r.d.sn*(jaagt?.55:.25)*CFG.tempo/100;beweeg(r,r.a,v,dt,r.d.r);r.stap+=v*dt/14}
     const rand=NEST.r+r.d.r+45;if(afst(r,NEST)<rand){const h=Math.atan2(r.y-NEST.y,r.x-NEST.x);r.x=NEST.x+Math.cos(h)*rand;r.y=NEST.y+Math.sin(h)*rand;r.a=h}
     if(jaagt&&a<contact+4&&r.cd<=0){r.cd=1.15;r.att=DUUR[AANVAL[r.d.id]];if(AANVAL[r.d.id]==='zweep')r.a+=Math.PI/2;me.hp-=r.d.kr*(.35+.03*G.level);G.shake=9;bloed(me.x,me.y,'#c2321f');brul(80);toast(r.d.n+' valt je aan!',1.5)}
   }
   updDief(dt);if(G.state!=='play')return;
   while(prooien.length<24)prooien.push(mkProoi());
-  if(rivalen.length<nRivaal()&&Math.random()<dt*.15)rivalen.push(mkRivaal());
+  if(nGroepen()<nRivaal()&&Math.random()<dt*.15)rivalen.push(...mkRivaal());
   if(me.hp<=0){me.hp=0;infoScherm('UITGESCHAKELD',`Level ${G.level} · ${G.punten} punten.`,'↻ Level opnieuw',()=>{startLevel();hervat()},false)}
 }
 
@@ -495,7 +541,7 @@ function grondLaag(V,zicht,west){
   ctx.fillStyle=T.grond;ctx.fillRect(0,0,W,H);
   // zandpaden
   for(const [b,k] of[[96,T.pad[0]],[70,T.pad[1]]]){ctx.strokeStyle=k;ctx.lineWidth=b;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(60,H*.7);ctx.bezierCurveTo(W*.3,H*.75,W*.3,H*.5,NEST.x,NEST.y);ctx.bezierCurveTo(W*.7,H*.5,W*.65,H*.2,W-60,H*.25);ctx.moveTo(NEST.x,NEST.y);ctx.bezierCurveTo(W*.55,H*.7,W*.4,H*.8,W*.45,H-60);ctx.moveTo(west?0:NEST.x,NEST.y);ctx.lineTo(W,NEST.y);ctx.stroke()}
-  for(const w of V.water)if(zicht(w,220)){ctx.save();ctx.translate(w.x,w.y);ctx.rotate(w.a);[14,0,-18].forEach((m,i)=>{ctx.fillStyle=T.water[i];ctx.beginPath();ctx.ellipse(0,0,w.rx+m,w.ry+m,0,0,TAU);ctx.fill()});ctx.strokeStyle=T.rimpel;ctx.lineWidth=2;for(let i=0;i<3;i++){const f=(G.t*.3+i/3)%1;ctx.globalAlpha=1-f;ctx.beginPath();ctx.ellipse(w.rx*.25*(i-1),0,w.rx*.5*f,w.ry*.5*f,0,0,TAU);ctx.stroke()}ctx.globalAlpha=1;ctx.restore()}
+  for(const w of V.water)if(zicht(w,w.R+30)){ctx.save();ctx.translate(w.x,w.y);ctx.rotate(w.a);[14,0,-16].forEach((m,i)=>{ctx.fillStyle=T.water[i];vijverPad(w,m);ctx.fill()});ctx.save();vijverPad(w,-6);ctx.clip();ctx.strokeStyle=T.rimpel;ctx.lineWidth=2;for(let i=0;i<3;i++){const f=(G.t*.3+i/3)%1;ctx.globalAlpha=1-f;ctx.beginPath();ctx.ellipse(w.rx*.3*(i-1),w.ry*.12*(i-1),w.rx*.35*f,w.ry*.35*f,0,0,TAU);ctx.stroke()}ctx.restore();ctx.restore()}
   for(const o of V.deco)if(o.t!=='hoog'&&zicht(o,60)){ctx.save();ctx.translate(o.x,o.y);ctx.rotate(o.a);
     if(o.t==='laag'){ctx.scale(o.s,o.s);ctx.drawImage(T.laag,-35,-35)}
     else{ctx.fillStyle='#0005';ctx.beginPath();ctx.ellipse(6,8,o.s,o.s*.75,0,0,TAU);ctx.fill();ctx.fillStyle=T.rots[0];ctx.beginPath();ctx.ellipse(0,0,o.s,o.s*.75,0,0,TAU);ctx.fill();ctx.fillStyle=T.rots[1];ctx.beginPath();ctx.ellipse(-o.s*.2,-o.s*.2,o.s*.55,o.s*.35,0,0,TAU);ctx.fill()}
@@ -507,13 +553,28 @@ function kruinen(V,zicht){
   for(const o of V.deco)if(o.t==='hoog'&&zicht(o,130)){const s=180*o.s;ctx.save();ctx.translate(o.x,o.y);ctx.globalAlpha=zicht.ik&&afst(o,zicht.ik)<80*o.s?.4:1;
     ctx.fillStyle='#00000040';ctx.beginPath();ctx.arc(22,28,52*o.s,0,TAU);ctx.fill();ctx.rotate(o.a+Math.sin(G.t*.9+o.x)*.035);ctx.drawImage(V.T.hoog[o.v],-s/2,-s/2,s,s);ctx.restore()}
 }
-function nest(aantal){
+function nest(aantal,uit){
   ctx.fillStyle='#0006';ctx.beginPath();ctx.arc(NEST.x+6,NEST.y+8,NEST.r+4,0,TAU);ctx.fill();ctx.fillStyle='#5c4424';ctx.beginPath();ctx.arc(NEST.x,NEST.y,NEST.r,0,TAU);ctx.fill();
   ctx.lineWidth=4;for(let i=0;i<70;i++){const a=i*2.39,r=NEST.r-6-(i%5)*4;ctx.strokeStyle=['#8a6a38','#a98a4f','#6e5129'][i%3];ctx.beginPath();ctx.arc(NEST.x,NEST.y,r,a,a+.8);ctx.stroke()}
-  for(let i=0;i<aantal;i++)tekenEi(ctx,NEST.x+Math.cos(i*2.4)*Math.sqrt(i)*13,NEST.y+Math.sin(i*2.4)*Math.sqrt(i)*13);
+  const plek=i=>[NEST.x+Math.cos(i*2.4)*Math.sqrt(i)*13,NEST.y+Math.sin(i*2.4)*Math.sqrt(i)*13];
+  if(!uit){for(let i=0;i<aantal;i++)tekenEi(ctx,...plek(i));return}
+  const jong=[];
+  for(let i=0;i<aantal;i++){const [px,py]=plek(i),f=uit-.15-i*.12;
+    if(f<0){tekenEi(ctx,px+Math.sin(uit*40+i)*2,py);continue}
+    scherf(px,py,i);jong.push([i,f])}
+  for(const [i,f] of jong){if(i>=10)continue;const g=clamp(f*2.5,0,1),a=i*TAU/10+Math.sin(uit*3+i)*.25,ver=24+(i%2)*28+Math.min(12,f*7);
+    jongDino(NEST.x+Math.cos(a)*ver,NEST.y+Math.sin(a)*ver,a,g*1.15,uit*12+i)}
 }
+function jongDino(px,py,a,s,stap){
+  const d=me.d,w=Math.sin(stap);ctx.save();ctx.translate(px,py);ctx.rotate(a);ctx.scale(s,s);ctx.strokeStyle='#150b04';ctx.lineWidth=1.3;
+  for(const [x,y] of[[3,6],[3,-6],[-5,6],[-5,-6]])ov(ctx,x+w*(x*y>0?2:-2),y,3,2.4,d.d);
+  veel(ctx,[-6,-4,-19,w*4,-6,4],d.k);ov(ctx,-1,0,9,6.5,d.k);ov(ctx,10,0,7,6,d.l);
+  for(const z of[-1,1]){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(11,z*3.4,2.4,0,TAU);ctx.fill();ctx.fillStyle='#111';ctx.beginPath();ctx.arc(11.8,z*3.4,1.3,0,TAU);ctx.fill()}
+  ctx.restore();
+}
+function scherf(px,py,i){ctx.fillStyle='#efe3c0';ctx.strokeStyle='#6b5530';ctx.lineWidth=1;for(const k of[0,2.2,4.1]){const x=px+Math.cos(k+i)*9,y=py+Math.sin(k+i)*9;ctx.beginPath();ctx.moveTo(x-6,y+2);ctx.lineTo(x-2,y-5);ctx.lineTo(x+1,y-1);ctx.lineTo(x+6,y-4);ctx.lineTo(x+3,y+5);ctx.closePath();ctx.fill();ctx.stroke()}}
 function bewoners(E,P,R,zicht){
-  for(const e of E)if(zicht(e,30)){ctx.fillStyle='rgba(255,230,140,'+(.18+.1*Math.sin(G.t*4+e.x))+')';ctx.beginPath();ctx.arc(e.x,e.y,22,0,TAU);ctx.fill();tekenEi(ctx,e.x,e.y)}
+  for(const e of E)if(zicht(e,30)){if(afst(me,e)<220){ctx.fillStyle='rgba(255,230,140,'+(.18+.1*Math.sin(G.t*4+e.x))+')';ctx.beginPath();ctx.arc(e.x,e.y,22,0,TAU);ctx.fill()}tekenEi(ctx,e.x,e.y)}
   for(const p of P)if(zicht(p,40)){const s=Math.sin(p.stap);ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.a);ctx.strokeStyle='#241a05aa';ctx.lineWidth=1;for(const z of[-1,1])ov(ctx,-2+s*z*3,z*7,4,2.4,'#8f7a25');veel(ctx,[-6,-4,-24,s*5,-6,4],'#b79a2e');ov(ctx,0,0,10,6,'#cdb23c');ov(ctx,11,0,5.5,4.2,'#cdb23c');oog(ctx,12,2.5);ctx.restore()}
   for(const r of R)if(zicht(r,110)){ctx.globalAlpha=r.raak>0?.55:1;dinoOpKaart(ctx,r,r.d,aanvalNu(r));effect(ctx,r,r.d,aanvalNu(r));ctx.globalAlpha=1;ctx.fillStyle='#000a';ctx.fillRect(r.x-26,r.y-r.d.r-24,52,7);ctx.fillStyle='#e8503a';ctx.fillRect(r.x-25,r.y-r.d.r-23,50*Math.max(0,r.hp/r.max),5)}
 }
@@ -528,12 +589,12 @@ function wereld(){
   ctx.save();ctx.scale(Z,Z);ctx.translate(-kx+sx,-ky+sy);
   grondLaag(veld,zicht,false);
   if(P){ctx.save();ctx.translate(W,0);const z2=venster(W);grondLaag(P.nieuw.veld,z2,true);nest(0);bewoners(P.nieuw.eieren,P.nieuw.prooien,P.nieuw.rivalen,z2);ctx.restore()}
-  nest(me.thuis);bewoners(eieren,prooien,rivalen,zicht);
+  nest(me.thuis,me.uit);scherven.forEach((e,i)=>{ctx.globalAlpha=clamp(e.t/2,0,1);scherf(e.x,e.y,i);ctx.globalAlpha=1});bewoners(eieren,prooien,rivalen,zicht);
   poortAchter(ctx,P?P.open:0);
   ctx.strokeStyle='#ffe08acc';ctx.lineWidth=3;ctx.beginPath();ctx.arc(me.x,me.y,me.d.r+12,0,TAU);ctx.stroke();
   dinoOpKaart(ctx,me,me.d,aanvalNu(me));effect(ctx,me,me.d,aanvalNu(me));
   for(let i=0;i<me.draag;i++)tekenEi(ctx,me.x+(i-(me.draag-1)/2)*20,me.y-me.d.r-28,.85);
-  if(dief&&dief.soort==='raptor'){dinoOpKaart(ctx,dief,DIEF_RAPTOR,null);if(dief.ei)tekenEi(ctx,dief.x+Math.cos(dief.a)*34,dief.y+Math.sin(dief.a)*34,.8)}
+  if(dief&&dief.soort!=='ptero')tekenDief();
   for(const p of parts){ctx.globalAlpha=clamp(p.l*2,0,1);ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,TAU);ctx.fill()}ctx.globalAlpha=1;
   kruinen(veld,zicht);
   if(P){ctx.save();ctx.translate(W,0);kruinen(P.nieuw.veld,venster(W));ctx.restore()}
@@ -559,15 +620,16 @@ function hud(k){
   ctx.fillStyle='#fff';
   balk(12,me.hp/maxHp(),'#e8503a','❤️');balk(28,me.eten/100,'#e8a23a','🍖');balk(44,me.en/3,'#4fd0ff','💨');
   ctx.font='800 15px system-ui';ctx.textAlign='left';ctx.fillText(`Level ${G.level}  ·  ★ ${G.punten}`,10,74);ctx.fillText(`🪺 ${me.thuis}/${doel()}   🥚 ${me.draag}/${draagMax()}`,10,94);
+  if(me.broed<BROED&&me.broed>0){ctx.fillStyle='#000c';ctx.fillRect(8,104,176,34);ctx.fillStyle='#ffc23d';ctx.font='900 17px system-ui';ctx.textAlign='left';ctx.fillText('🐣 Broeden: '+Math.ceil(me.broed)+' s',16,125);ctx.fillRect(14,131,164*(1-me.broed/BROED),4);ctx.fillStyle='#fff'}
   // ronde radar
   ctx.save();ctx.beginPath();ctx.arc(mx,my,ms/2,0,TAU);ctx.fillStyle='#07210fdd';ctx.fill();ctx.clip();
   ctx.strokeStyle='#4cff7a33';ctx.lineWidth=1;for(const q of[.17,.34]){ctx.beginPath();ctx.arc(mx,my,ms*q,0,TAU);ctx.stroke()}
   const zw=G.t*1.8;ctx.fillStyle='#4cff7a2a';ctx.beginPath();ctx.moveTo(mx,my);ctx.arc(mx,my,ms/2,zw,zw+.7);ctx.fill();
   const stip=(o,k2,r)=>{ctx.fillStyle=k2;ctx.beginPath();ctx.arc(mx+(o.x-W/2)*f,my+(o.y-H/2)*f,r,0,TAU);ctx.fill()};
-  eieren.forEach(e=>stip(e,'#fff3c0',2.6));rivalen.forEach(r=>stip(r,'#ff5a40',3));stip(NEST,'#ffc23d',5);if(dief&&Math.floor(G.t*5)%2)stip(dief,'#ff4dff',5);stip(me,'#4fd0ff',4);
+  eieren.forEach(e=>{if(afst(me,e)<ZOEK)stip(e,'#fff3c0',2.6)});rivalen.forEach(r=>stip(r,'#ff5a40',3));stip(NEST,'#ffc23d',5);if(dief&&Math.floor(G.t*5)%2)stip(dief,'#ff4dff',5);stip(me,'#4fd0ff',4);
   ctx.restore();ctx.strokeStyle='#4cff7a88';ctx.lineWidth=2;ctx.beginPath();ctx.arc(mx,my,ms/2,0,TAU);ctx.stroke();
   // richtingpijl
-  let t=NEST;if(me.draag<draagMax()&&eieren.length){const e=eieren.reduce((a,b)=>afst(me,a)<afst(me,b)?a:b);if(!me.draag||afst(me,e)<350)t=e}
+  let t=NEST;if(me.draag<draagMax()&&eieren.length){const e=eieren.reduce((a,b)=>afst(me,a)<afst(me,b)?a:b);if(afst(me,e)<(me.draag?350:ZOEK))t=e}
   if(dief)t=dief;
   const d=afst(me,t);
   if(d>200){const a=Math.atan2(t.y-me.y,t.x-me.x),R=Math.min(vw,vh)*.3,px=(me.x-k.kx)*Z+Math.cos(a)*R,py=(me.y-k.ky)*Z+Math.sin(a)*R;
@@ -628,7 +690,7 @@ $('infoMenu').onclick=()=>{G.state='menu';$('resRow').style.display='none';toon(
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.state==='play'&&!G.paused)openMenu()});
 
 /* ---------- updatecontrole (GitHub Pages) ---------- */
-const VERSIE=8,BESTANDEN=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png'];
+const VERSIE=11,BESTANDEN=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png'];
 let updVraag=false,updNieuw=0;
 $('versie').textContent='Versie '+VERSIE;
 async function controleerUpdate(){
@@ -662,7 +724,7 @@ let last=performance.now();
 function toonKnop(id,aan){const e=$(id),v=aan?'block':'none';if(e.style.display!==v)e.style.display=v}
 function frame(now){
   const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
-  if(updVraag)G.t+=dt;else if(G.state==='play'&&!G.paused)update(dt);else if(G.state==='poort')updPoort(dt);else G.t+=dt;
+  if(updVraag)G.t+=dt;else if(G.state==='play'&&!G.paused)update(dt);else if(G.state==='poort')updPoort(dt);else if(G.state==='uitkomen')updUit(dt);else G.t+=dt;
   if(G.state==="splash"||!me)splash();else{const k=wereld();sfeer();if(poort&&G.state==='poort')poortTekst();else hud(k)}
   const spel=G.state==='play'&&!G.paused;
   for(const id of['bBite','bRun','bMenu'])toonKnop(id,spel);
